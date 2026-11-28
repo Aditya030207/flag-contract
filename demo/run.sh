@@ -1,7 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+mode=${1:-}
+case "$mode:$#" in
+  :0|--catalog:1|--preview-only:1) ;;
+  --preview-only:2)
+    candidate=$2
+    [[ $candidate == /* ]] || candidate="$PWD/$candidate"
+    ;;
+  *)
+    printf 'Usage: %s [--catalog | --preview-only [candidate.json]]\n' "$0" >&2
+    exit 2
+    ;;
+esac
+
 cd "$(dirname "$0")/.."
+candidate=${candidate:-demo/rollout.json}
+if [[ ! -r $candidate ]]; then
+  printf 'Cannot read rollout candidate: %s\n' "$candidate" >&2
+  exit 2
+fi
+candidate_plan=$(cat -- "$candidate")
+
 demo_dir=$(mktemp -d)
 compose_file="$demo_dir/compose.yml"
 compose=(docker compose -p "flag-contract-demo-$$" -f "$compose_file")
@@ -22,6 +42,32 @@ curl -fsSL --retry 3 "https://raw.githubusercontent.com/Flagsmith/flagsmith/v${f
 host=$("${compose[@]}" port flagsmith 8000)
 export FLAGSMITH_API_URL="http://$host/api/v1/"
 curl -fsSL --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 "http://$host/" >/dev/null
+
+# Configure two isolated Flagsmith environments using the same tracked candidate file a PR edits.
+preview_plan() {
+  local output
+  output=$("${compose[@]}" exec -T -e "ROLLOUT_PLAN=$1" flagsmith \
+    flagsmith shell -c 'import sys; exec(sys.stdin.read())' < demo/preview_seed.py)
+  FLAGSMITH_STAGING_KEY=$(sed -n 's/^STAGING_KEY=//p' <<< "$output" | tail -1)
+  FLAGSMITH_PRODUCTION_KEY=$(sed -n 's/^PRODUCTION_KEY=//p' <<< "$output" | tail -1)
+  test -n "$FLAGSMITH_STAGING_KEY"
+  test -n "$FLAGSMITH_PRODUCTION_KEY"
+  test "$FLAGSMITH_STAGING_KEY" != "$FLAGSMITH_PRODUCTION_KEY"
+  export FLAGSMITH_STAGING_KEY FLAGSMITH_PRODUCTION_KEY
+}
+
+check_candidate() {
+  preview_plan "$candidate_plan"
+  printf 'Checking candidate %s against staging and production contracts\n' "$candidate"
+  FLAG_CONTRACT_MATRIX=true FLAG_CONTRACT_FILE=examples/environments.json \
+    GITHUB_OUTPUT="$demo_dir/preview-output" GITHUB_STEP_SUMMARY="${summary:-$demo_dir/preview-summary}" RUNNER_TEMP="$demo_dir" \
+    node github-action.mjs
+}
+
+if [[ $mode == --preview-only ]]; then
+  check_candidate
+  exit
+fi
 
 apply_stage() {
   local seed_output
@@ -173,19 +219,6 @@ printf '\nRestored: only invited workspaces receive the enabled gate\n'
 apply_stage consumer-restored
 node flag-contract.mjs "$consumer"
 
-# Configure two isolated Flagsmith environments using the same tracked candidate file a PR edits.
-preview_plan() {
-  local output
-  output=$("${compose[@]}" exec -T -e "ROLLOUT_PLAN=$1" flagsmith \
-    flagsmith shell -c 'import sys; exec(sys.stdin.read())' < demo/preview_seed.py)
-  FLAGSMITH_STAGING_KEY=$(sed -n 's/^STAGING_KEY=//p' <<< "$output" | tail -1)
-  FLAGSMITH_PRODUCTION_KEY=$(sed -n 's/^PRODUCTION_KEY=//p' <<< "$output" | tail -1)
-  test -n "$FLAGSMITH_STAGING_KEY"
-  test -n "$FLAGSMITH_PRODUCTION_KEY"
-  test "$FLAGSMITH_STAGING_KEY" != "$FLAGSMITH_PRODUCTION_KEY"
-  export FLAGSMITH_STAGING_KEY FLAGSMITH_PRODUCTION_KEY
-}
-
 for phase in baseline regression restored; do
   plan='{"staging":["free","beta"],"production":["beta"]}'
   if [[ $phase == regression ]]; then plan='{"staging":["free","beta"],"production":["free","beta"]}'; fi
@@ -198,9 +231,5 @@ done
 node demo/verify-catalog.mjs "$demo_dir" > "$demo_dir/evidence.json"
 echo "CATALOG_EVIDENCE=$(cat "$demo_dir/evidence.json")"
 
-preview_plan "$(cat demo/rollout.json)"
-echo 'Checking proposed demo/rollout.json against staging and production contracts'
-FLAG_CONTRACT_MATRIX=true FLAG_CONTRACT_FILE=examples/environments.json \
-  GITHUB_OUTPUT="$demo_dir/preview-output" GITHUB_STEP_SUMMARY="$summary" RUNNER_TEMP="$demo_dir" \
-  node github-action.mjs
-if [[ ${1:-} == --catalog ]]; then node demo/catalog.mjs --serve "$demo_dir/evidence.json"; fi
+check_candidate
+if [[ $mode == --catalog ]]; then node demo/catalog.mjs --serve "$demo_dir/evidence.json"; fi

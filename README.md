@@ -34,6 +34,15 @@ For a live catalog on your own machine, use `bash demo/run.sh --catalog`. After 
 
 To rehearse a proposed Kotlin rollout, edit [demo/rollout.json](demo/rollout.json) in a PR. Each environment lists the plans receiving the feature. The existing PR workflow applies that file to two disposable Flagsmith environments and runs the matrix. Changing production to `["free", "beta"]` fails the check, names the standard workspace in the job summary and annotates the expected contract. Compare the [run that caught the production regression](https://github.com/Aditya030207/flag-contract/actions/runs/46116574083) with the [passing run after the correction](https://github.com/Aditya030207/flag-contract/actions/runs/46117361541) in the [demonstration PR](https://github.com/Aditya030207/flag-contract/pull/1). The catalog’s [recorded SDK responses and contract results](https://aditya030207.github.io/flag-contract/evidence.json) are available as JSON.
 
+To check just the proposed rollout locally, use the same Docker prerequisites as the full demo:
+
+```sh
+bash demo/run.sh --preview-only
+bash demo/run.sh --preview-only /path/to/candidate.json
+```
+
+The first command reads the checked-in candidate. The second reads an alternate candidate without editing tracked files. Both run the same two-environment check as the PR and skip the scripted regression and recovery scenarios.
+
 ## Check multiple environments
 
 An [environment manifest](examples/environments.json) maps uppercase environment names to contract files relative to the manifest. Each contract describes what that environment should return. Set `FLAGSMITH_STAGING_KEY` and `FLAGSMITH_PRODUCTION_KEY` to client SDK keys. Use `FLAGSMITH_API_URL` for a shared server or `FLAGSMITH_STAGING_URL` and `FLAGSMITH_PRODUCTION_URL` for separate servers.
