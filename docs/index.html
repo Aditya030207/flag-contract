@@ -9,7 +9,13 @@
 <div class="grid" id="catalog"></div><aside id="check" aria-live="polite"></aside><p id="allchecks" aria-live="polite"></p><footer><span id="source"></span> · <a href="https://github.com/Aditya030207/flag-contract/actions/runs/46116683091">CI evidence</a> · <a href="https://github.com/Aditya030207/flag-contract/pull/1">Preview PR</a></footer></main>
 <script type="module">
 const byId=id=>document.getElementById(id);
-const live=new URLSearchParams(location.search).has('live');
+const params=new URLSearchParams(location.search);
+const live=params.has('live');
+const phaseSelect=byId('phase'), envSelect=byId('env');
+for(const [select,key] of [[phaseSelect,'rollout'],[envSelect,'environment']]){
+ const value=params.get(key);
+ if([...select.options].some(option=>option.value===value))select.value=value;
+}
 async function load(url){const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error();return response.json()}
 const evidence=await load('evidence.json').catch(()=>null);
 let sequence=0;
@@ -41,5 +47,14 @@ async function draw(){
 }
 if(live){byId('phase').parentElement.hidden=true;byId('refresh').hidden=false}
 byId('source').textContent=live?'Live SDK evaluations · disposable self-hosted Flagsmith':'Replay of self-hosted Flagsmith evaluations · synthetic workspaces · intentionally widened rollout';
-byId('phase').onchange=byId('env').onchange=byId('refresh').onclick=draw;draw();
+function updateSelection(){
+ const url=new URL(location.href);
+ if(!live)url.searchParams.set('rollout',phaseSelect.value);
+ url.searchParams.set('environment',envSelect.value);
+ history.replaceState(null,'',url);
+ draw();
+}
+phaseSelect.onchange=envSelect.onchange=updateSelection;
+byId('refresh').onclick=draw;
+draw();
 </script></html>

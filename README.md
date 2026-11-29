@@ -8,8 +8,8 @@ Run it from the command line or as a GitHub Action. The runner calls Flagsmith's
 
 ## Try the rollout in 30 seconds
 
-1. Open the [interactive catalog](https://aditya030207.github.io/flag-contract/) and select **Production fixture** under **Environment**.
-2. Under **Rollout**, choose **Widen production**. The Kotlin source appears for the **Standard workspace**, and the production contract fails.
+1. [Open the failing production rollout](https://aditya030207.github.io/flag-contract/?rollout=regression&environment=PRODUCTION).
+2. Check the **Standard workspace**. It receives the Kotlin source, and the production contract flags the unexpected access.
 3. Choose **Restore rollout**. The Kotlin source disappears for the standard workspace, and the production contract passes again.
 
 The catalog replays recorded SDK evaluations from self-hosted Flagsmith. You can try it in your browser without an account or Docker.
