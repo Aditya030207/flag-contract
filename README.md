@@ -8,7 +8,7 @@ Run it from the command line or as a GitHub Action. The runner calls Flagsmith's
 
 ## Try the rollout in 30 seconds
 
-1. Open the [interactive catalog](https://aditya030207.github.io/flag-contract/) and select **Production**.
+1. Open the [interactive catalog](https://aditya030207.github.io/flag-contract/) and select **Production fixture** under **Environment**.
 2. Under **Rollout**, choose **Widen production**. The Kotlin source appears for the **Standard workspace**, and the production contract fails.
 3. Choose **Restore rollout**. The Kotlin source disappears for the standard workspace, and the production contract passes again.
 
