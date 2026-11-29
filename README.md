@@ -6,6 +6,14 @@ Run it from the command line or as a GitHub Action. The runner calls Flagsmith's
 
 [Watch the submitted demo](https://youtu.be/01JmOaWkK4w) · [Inspect the v0.6.0 CI run](https://github.com/Aditya030207/flag-contract/actions/runs/46118170932) · [Open the interactive catalog](https://aditya030207.github.io/flag-contract/)
 
+## Try the rollout in 30 seconds
+
+1. Open the [interactive catalog](https://aditya030207.github.io/flag-contract/) and select **Production**.
+2. Under **Rollout**, choose **Widen production**. The Kotlin source appears for the **Standard workspace**, and the production contract fails.
+3. Choose **Restore rollout**. The Kotlin source disappears for the standard workspace, and the production contract passes again.
+
+The catalog replays recorded SDK evaluations from self-hosted Flagsmith. You can try it in your browser without an account or Docker.
+
 ## Reproduce the demo
 
 With Node.js 22+, Bash, curl, and Docker running with Compose v2:
